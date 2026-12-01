@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-workbench"
+version = "0.1.0"
+description = "Local video compression and A/B review"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+video = "video_workbench.__main__:main"
+
+[tool.setuptools]
+packages = ["video_workbench"]
+
+[tool.setuptools.package-data]
+video_workbench = ["*.lua", "*.glsl"]
