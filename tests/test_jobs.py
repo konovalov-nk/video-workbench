@@ -85,14 +85,14 @@ class JobsTest(unittest.TestCase):
             self.store.update(row["id"], "analyzing")
             other = jobs.Store(self.store.path)
             self.assertEqual(other.files(batch)[0]["state"], "analyzing")
-            with self.assertRaisesRegex(media.MediaError, "в другом процессе"):
+            with self.assertRaisesRegex(media.MediaError, "another process"):
                 other.run(batch)
         self.assertEqual(jobs.Store(self.store.path).files(batch)[0]["state"], "todo")
 
     def test_changed_preset_requires_new_analysis(self):
         batch = self.create()
         with patch.dict(media.PRESETS, {"social": replace(media.PRESETS["social"], speed="fast")}):
-            with self.assertRaisesRegex(media.MediaError, "Настройки пресета изменились"):
+            with self.assertRaisesRegex(media.MediaError, "Preset settings changed"):
                 self.store.run(batch)
 
     def test_xdg_path(self):
@@ -120,11 +120,11 @@ class JobsIntegrationTest(unittest.TestCase):
             def invoke(*args):
                 return subprocess.check_output([sys.executable, "-m", "video_workbench", "jobs", *args], env=env, text=True)
 
-            self.assertIn("ждёт сжатия: 1", invoke("analyze", str(folder.parent), "-r", "--min-ssim", "0.95"))
+            self.assertIn("ready: 1", invoke("analyze", str(folder.parent), "-r", "--min-ssim", "0.95"))
             output = media.destination(source, "social")
             self.assertFalse(output.exists())
             self.assertIn("CRF", invoke("list", "1"))
-            self.assertIn("готово: 1", invoke("encode", "1"))
+            self.assertIn("done: 1", invoke("encode", "1"))
             self.assertTrue(output.exists())
-            self.assertIn("факт", invoke("list", "1"))
+            self.assertIn("actual", invoke("list", "1"))
             self.assertEqual(source.read_bytes(), before)

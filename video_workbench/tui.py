@@ -12,24 +12,24 @@ from . import analysis, jobs, media
 
 
 HELP = (
-    "Как работать",
-    "1. Выбери ролик или отметь несколько файлов и папок пробелом.",
-    "2. Выбери пресет (p). Нужны видео из подпапок? Включи их клавишей r.",
-    "3. Нажми s для сжатия, v — посмотреть результаты и ошибки.",
-    "4. На строке оригинала выбери тот же пресет: m — SSIM, c — A/B в mpv (a меняет картинку).",
-    "Результат сохраняется рядом. Оригиналы не удаляются.",
+    "Workflow",
+    "1. Select a clip or mark several files and folders with Space.",
+    "2. Choose a preset (p). Need videos from subfolders? Enable them with r.",
+    "3. Press s to encode, v to inspect results and errors.",
+    "4. On the original line, choose the same preset: m for SSIM, c for A/B in mpv (a switches the picture).",
+    "Outputs are saved next to originals. Originals are never deleted.",
     "",
-    "Клавиши",
-    "↑/↓ — выбор строки / прокрутка журнала.",
-    "Enter/→ — открыть папку; ←/Backspace — на уровень выше.",
-    "Пробел — пометить или снять пометку; u — сбросить все; f — обновить список.",
-    "p — сменить пресет; +/- — изменить CRF (ниже = выше качество).",
-    "a — Analyze для помеченного набора или текущей строки. Пороги задаются на файл.",
-    "j — Jobs: ↑↓ выбрать пакет, Enter — посмотреть файлы, a — продолжить анализ, s — сжать готовые.",
-    "r — учитывать подпапки на любой глубине. По умолчанию выключено.",
-    "Например, для папки Видео/ без r берём Видео/ролик.mp4, а с r — ещё и Видео/Поездка/ролик.mp4.",
-    "s в браузере — сжать с ручным CRF, а не с рекомендациями из Jobs.",
-    "v — открыть или закрыть журнал; Esc — отменить задачу вне справки; q — выйти.",
+    "Keys",
+    "↑/↓ — select a row / scroll the log.",
+    "Enter/→ — open a folder; ←/Backspace — go up.",
+    "Space — toggle a mark; u — clear all; f — refresh the list.",
+    "p — change preset; +/- — change CRF (lower = higher quality).",
+    "a — Analyze the marked set or the current line. Targets are per file.",
+    "j — Jobs: ↑↓ select a batch, Enter opens files, a resumes analysis, s encodes ready files.",
+    "r — include subfolders at any depth. Off by default.",
+    "For example, for Videos/ without r we take Videos/clip.mp4; with r also Videos/Trip/clip.mp4.",
+    "s in the browser — encode with the manual CRF, not with Jobs recommendations.",
+    "v — open or close the log; Esc — cancel a job outside help; q — quit.",
 )
 
 
@@ -45,7 +45,7 @@ class AnalyzeForm:
         try:
             return analysis.Targets(*(float(s.replace(",", ".")) if s else None for s in self.values))
         except ValueError as exc:
-            raise media.MediaError("Введи число (например, 0.98 или 200).") from exc
+            raise media.MediaError("Enter a number (for example, 0.98 or 200).") from exc
 
 
 class Browser:
@@ -76,7 +76,7 @@ class Browser:
         self.job_index = 0
         self.job_detail = False
         self.jobs_refresh = 0
-        self.message = "Пробел: поставить или снять пометку."
+        self.message = "Space: toggle a mark."
         self.load(self.directory)
 
     @property
@@ -116,7 +116,7 @@ class Browser:
         for status, path, detail in media.batch(inputs, preset, crf, notify, self.cancel, progress=advance):
             counts[status] += 1
             self.events.put((True, f"{status}: {path.name} · {detail}"))
-        return f"Готово: {counts['ok']} · пропуск: {counts['skip']} · ошибки: {counts['error']} (v: журнал)"
+        return f"Done: {counts['ok']} · skipped: {counts['skip']} · errors: {counts['error']} (v: log)"
 
     def measure(self, path, dest):
         def advance(percent):
@@ -216,23 +216,23 @@ class Browser:
 
         if self.analyze_form:
             form = self.analyze_form
-            label = form.roots[0].name if len(form.roots) == 1 else f"путей: {len(form.roots)}"
+            label = form.roots[0].name if len(form.roots) == 1 else f"paths: {len(form.roots)}"
             line(0, f"Analyze · {self.preset} · {label}", curses.A_BOLD)
-            line(1, f"Пороги на файл · подпапки: {'да' if form.recursive else 'нет'}")
-            for i, label in enumerate(("Мин. SSIM (0–1)", "Макс. размер (МБ)")):
+            line(1, f"Targets per file · subfolders: {'yes' if form.recursive else 'no'}")
+            for i, label in enumerate(("Min SSIM (0–1)", "Max size (MB)")):
                 value = form.values[i] or "—"
                 line(3 + i, f"{label}: {value}", curses.A_REVERSE if form.active == i else 0)
             line(5, form.error)
-            line(h - 2, "Tab / ↑↓ поле · Ctrl+U очистить поле")
-            line(h - 1, "Enter анализировать · Esc назад")
+            line(h - 2, "Tab / ↑↓ field · Ctrl+U clear field")
+            line(h - 1, "Enter analyze · Esc back")
             screen.refresh()
             return
 
         if self.show_help:
-            line(0, "video · Справка", curses.A_BOLD)
+            line(0, "video · Help", curses.A_BOLD)
             for row, text in enumerate(self.scroll_help(), 1):
                 line(row, text)
-            line(h - 1, "Esc / ? назад · ↑↓ листать")
+            line(h - 1, "Esc / ? back · ↑↓ scroll")
             screen.refresh()
             return
 
@@ -242,9 +242,9 @@ class Browser:
             return
 
         rows = max(h - 6, 1)
-        line(0, f"video  ·  {'Журнал' if self.show_log else str(self.directory)}", curses.A_BOLD)
-        line(1, f"{self.preset} CRF {self.crf} · пометки: {len(self.marked)} · "
-                f"подпапки: {'да' if self.recursive else 'нет'}")
+        line(0, f"video  ·  {'Log' if self.show_log else str(self.directory)}", curses.A_BOLD)
+        line(1, f"{self.preset} CRF {self.crf} · marks: {len(self.marked)} · "
+                f"subfolders: {'yes' if self.recursive else 'no'}")
         if self.show_log:
             for row, text in enumerate(self.log[self.log_offset:self.log_offset + rows], 2):
                 line(row, text)
@@ -255,21 +255,21 @@ class Browser:
                 name = p.name + ("/" if p.is_dir() else "")
                 line(2 + i - self.offset, f"{mark}  {name}", curses.A_REVERSE if i == self.index else 0)
         line(h - 4, self.message)
-        line(h - 3, "↑↓ выбор · Enter/← папка/назад · Space пометить · u сбросить · f обновить")
-        line(h - 2, "p пресет · +/- CRF · r подпапки · s старт · c A/B · m SSIM")
-        line(h - 1, "? справка · a Analyze · j Jobs · v журнал · Esc отмена · q выход")
+        line(h - 3, "↑↓ select · Enter/← folder/back · Space mark · u clear · f refresh")
+        line(h - 2, "p preset · +/- CRF · r subfolders · s start · c A/B · m SSIM")
+        line(h - 1, "? help · a Analyze · j Jobs · v log · Esc cancel · q quit")
         screen.refresh()
 
     def draw_jobs(self, line, h, w):
-        title = "Jobs" if self.job_batch is None else f"Jobs · пакет #{self.job_batch} · {self.job_preset}"
+        title = "Jobs" if self.job_batch is None else f"Jobs · batch #{self.job_batch} · {self.job_preset}"
         line(0, f"video · {title}", curses.A_BOLD)
         if not self.job_rows:
-            line(1, "Нет задач. Нажми a в браузере, чтобы создать пакет.")
+            line(1, "No jobs. Press a in the browser to create a batch.")
         elif self.job_detail:
             row = self.job_rows[self.job_index]
             details = [os.fsdecode(row["source"]), jobs.file_label(row), row["detail"]]
             if row["seconds"] is not None:
-                details.append(f"Выборка: {row['samples']} отр., {row['seconds']:.1f} с. SSIM по выборке.")
+                details.append(f"Samples: {row['samples']} · {row['seconds']:.1f} s. SSIM over samples.")
             y = 1
             for text in details:
                 for part in wrap(text, max(1, w - 2)):
@@ -286,9 +286,9 @@ class Browser:
                     text = f"{Path(os.fsdecode(row['source'])).name} · {jobs.file_label(row)}"
                 line(1 + i - offset, text, curses.A_REVERSE if i == self.job_index else 0)
         line(h - 4, self.message)
-        line(h - 3, "↑↓ выбор · Enter открыть · ← назад · j браузер · v журнал")
-        line(h - 2, "a продолжить Analyze · s сжать готовые выбранного пакета")
-        line(h - 1, "Esc остановить · ? справка · q выход")
+        line(h - 3, "↑↓ select · Enter open · ← back · j browser · v log")
+        line(h - 2, "a resume Analyze · s encode ready files in the selected batch")
+        line(h - 1, "Esc stop · ? help · q quit")
 
     def key(self, key):
         if self.analyze_form:
@@ -309,10 +309,10 @@ class Browser:
         if key == ord("q"):
             if not self.task:
                 return False
-            self.message = "Для остановки текущей задачи нажми Esc."
+            self.message = "Press Esc to stop the current job."
         elif key == 27 and self.task:
             self.cancel.set()
-            self.message = "Отмена…"
+            self.message = "Cancelling…"
         elif key == ord("j"):
             if self.show_jobs:
                 self.show_jobs = False
@@ -417,16 +417,16 @@ class Browser:
             roots = list(self.marked) or [path]
             preset, crf, recursive = self.preset, self.crf, self.recursive
             self.log.clear()
-            self.start("Подготовка пакета", lambda: self.encode(roots, preset, crf, recursive))
+            self.start("Preparing batch", lambda: self.encode(roots, preset, crf, recursive))
         elif not self.task and key in (ord("c"), ord("m")) and path and not path.is_dir():
             dest = media.destination(path, self.preset)
             if key == ord("c"):
                 def review():
                     media.compare(path, dest, self.cancel)
-                    return "A/B закрыт."
-                self.start("mpv: a переключает A/B", review)
+                    return "A/B closed."
+                self.start("mpv: a switches A/B", review)
             else:
-                self.start("Измерение SSIM", lambda: self.measure(path, dest))
+                self.start("Measuring SSIM", lambda: self.measure(path, dest))
 
 
 def run():
@@ -451,4 +451,4 @@ def run():
     try:
         curses.wrapper(session)
     except curses.error as exc:
-        raise media.MediaError(f"Не удалось запустить TUI: {exc}") from exc
+        raise media.MediaError(f"Could not start TUI: {exc}") from exc

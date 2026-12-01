@@ -11,9 +11,9 @@ from . import analysis, media
 
 
 LABELS = {
-    "todo": "ждёт анализа", "analyzing": "анализ", "ready": "ждёт сжатия",
-    "encoding": "сжатие", "done": "готово", "no-match": "нет CRF",
-    "error": "ошибка", "stale": "исходник изменён", "skip": "выход уже есть",
+    "todo": "queued", "analyzing": "analyzing", "ready": "ready",
+    "encoding": "encoding", "done": "done", "no-match": "no CRF",
+    "error": "error", "stale": "source changed", "skip": "output exists",
 }
 PROBLEMS = frozenset({"no-match", "error", "stale"})
 
@@ -45,17 +45,17 @@ def profile(preset):
 def file_label(row):
     summary = LABELS[row["state"]]
     if row["crf"] is not None:
-        summary += f" · CRF {row['crf']} ~{row['size_mb']:.3g} МБ SSIM {row['ssim']:.6f}"
+        summary += f" · CRF {row['crf']} ~{row['size_mb']:.3g} MB SSIM {row['ssim']:.6f}"
     if row["encoded_bytes"] is not None:
-        summary += f" · факт {row['encoded_bytes'] / 1e6:.3g} МБ"
+        summary += f" · actual {row['encoded_bytes'] / 1e6:.3g} MB"
     return summary
 
 
 def batch_label(row):
     label = Path(os.fsdecode(row["label"]))
     return (f"#{row['id']} {row['preset']} · {label.name or str(label)} · "
-            f"анализ {row['todo']} · сжать {row['ready']} · в работе {row['running']} · "
-            f"готово {row['done']}/{row['total']} · пропуск {row['skipped']} · проблемы {row['problems']}")
+            f"queued {row['todo']} · ready {row['ready']} · running {row['running']} · "
+            f"done {row['done']}/{row['total']} · skipped {row['skipped']} · problems {row['problems']}")
 
 
 class Store:
@@ -91,12 +91,12 @@ class Store:
     def recover(self):
         with self.db() as conn:
             conn.execute("""UPDATE jobs SET state = CASE state WHEN 'analyzing' THEN 'todo' ELSE 'ready' END,
-                            detail = 'Прервано. Можно продолжить.' WHERE state IN ('analyzing', 'encoding')""")
+                            detail = 'Interrupted. You can resume.' WHERE state IN ('analyzing', 'encoding')""")
 
     def create(self, roots, preset, targets, crf=None, *, recursive=False, cancel=None):
         inputs = media.sources(roots, recursive, cancel=cancel)
         media.require_active(cancel)
-        label = Path(roots[0]).expanduser().absolute() if len(roots) == 1 else f"Пакет: {len(roots)} путей"
+        label = Path(roots[0]).expanduser().absolute() if len(roots) == 1 else f"Batch: {len(roots)} paths"
         with self.db() as conn:
             batch_id = conn.execute(
                 "INSERT INTO batches(label, preset, profile, initial_crf, min_ssim, max_mb) VALUES (?, ?, ?, ?, ?, ?)",
@@ -121,7 +121,7 @@ class Store:
         with self.db() as conn:
             row = conn.execute("SELECT * FROM batches WHERE id = ?", (batch_id,)).fetchone()
         if row is None:
-            raise media.MediaError(f"Нет пакета #{batch_id}.")
+            raise media.MediaError(f"No batch #{batch_id}.")
         return row
 
     def files(self, batch_id):
@@ -145,12 +145,12 @@ class Store:
         counts = Counter()
         with self.lock() as acquired:
             if not acquired:
-                raise media.MediaError("Jobs уже выполняется в другом процессе.")
+                raise media.MediaError("Jobs is already running in another process.")
             self.recover()
             batch = self.batch(batch_id)
             preset = batch["preset"]
             if preset not in media.PRESETS or batch["profile"] != profile(preset):
-                raise media.MediaError("Настройки пресета изменились. Создай новый пакет Analyze.")
+                raise media.MediaError("Preset settings changed. Create a new Analyze batch.")
             targets = analysis.Targets(batch["min_ssim"], batch["max_mb"])
             waiting, running = ("ready", "encoding") if encode else ("todo", "analyzing")
             queue = [row for row in self.files(batch_id) if row["state"] == waiting]
@@ -167,7 +167,7 @@ class Store:
                         output = media.encode(path, preset, row["crf"], cancel, expected_stamp=row["stamp"],
                                               progress=lambda p: status(f"{prefix} · {p}% · {path.name}"))
                         size = output.stat().st_size
-                        state, detail = "done", f"{output} · {size / 1e6:.3g} МБ"
+                        state, detail = "done", f"{output} · {size / 1e6:.3g} MB"
                         self.update(ident, state, detail, encoded=size)
                     else:
                         stamp = media.source_stamp(path)
@@ -183,14 +183,14 @@ class Store:
                         media.check_source(path, stamp)
                         trial = result.recommended
                         state = "ready" if trial is not None else "no-match"
-                        detail = str(trial) if trial is not None else "Ни один проверенный CRF не подошёл."
+                        detail = str(trial) if trial is not None else "No tested CRF met the targets."
                         self.update(ident, state, detail, result=result, trial=trial, trials=trials, stamp=stamp)
                 except (media.Cancelled, KeyboardInterrupt):
-                    self.update(ident, waiting, "Прервано. Можно продолжить.")
+                    self.update(ident, waiting, "Interrupted. You can resume.")
                     raise
                 except FileExistsError as exc:
                     state = "skip" if encode else "error"
-                    detail = f"Выход уже существует: {media.destination(path, preset)}" if encode else str(exc)
+                    detail = f"Output already exists: {media.destination(path, preset)}" if encode else str(exc)
                     self.update(ident, state, detail)
                 except (OSError, media.MediaError) as exc:
                     state = "stale" if isinstance(exc, media.SourceChanged) else "error"
@@ -203,5 +203,5 @@ class Store:
 
 def run_summary(batch_id, counts):
     if not counts:
-        return f"#{batch_id}: нет ожидающих задач этого типа."
+        return f"#{batch_id}: no pending jobs of this type."
     return f"#{batch_id}: " + " · ".join(f"{LABELS[state]}: {n}" for state, n in counts.items())

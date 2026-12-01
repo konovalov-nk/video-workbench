@@ -7,40 +7,40 @@ from . import analysis, jobs, media
 
 
 def parser():
-    root = argparse.ArgumentParser(prog="video", description="Локальное сжатие и сравнение видео.")
+    root = argparse.ArgumentParser(prog="video", description="Local video compression and comparison.")
     commands = root.add_subparsers(dest="command")
-    commands.add_parser("tui", help="открыть браузер текущей папки (по умолчанию)")
-    commands.add_parser("presets", help="показать пресеты кодирования")
-    encode = commands.add_parser("encode", help="сжать файлы или папки без удаления оригиналов")
-    encode.add_argument("paths", nargs="+", metavar="ПУТЬ")
+    commands.add_parser("tui", help="open the current folder browser (default)")
+    commands.add_parser("presets", help="show encoding presets")
+    encode = commands.add_parser("encode", help="compress files or folders without deleting originals")
+    encode.add_argument("paths", nargs="+", metavar="PATH")
     encode.add_argument("-p", "--preset", choices=media.PRESETS, default=media.DEFAULT_PRESET)
-    encode.add_argument("--crf", type=int, help="переопределить качество (ниже — выше качество)")
-    encode.add_argument("-r", "--recursive", action="store_true", help="искать видео и в подпапках на любой глубине")
-    encode.add_argument("-n", "--dry-run", action="store_true", help="показать пары без кодирования")
-    measure = commands.add_parser("measure", help="измерить SSIM пары файлов")
+    encode.add_argument("--crf", type=int, help="override quality (lower is better)")
+    encode.add_argument("-r", "--recursive", action="store_true", help="include videos in subfolders at any depth")
+    encode.add_argument("-n", "--dry-run", action="store_true", help="show input/output pairs without encoding")
+    measure = commands.add_parser("measure", help="measure SSIM for a pair of files")
     measure.add_argument("original")
     measure.add_argument("result")
-    measure.add_argument("--min-score", type=float, help="вернуть код 3, если SSIM ниже порога")
-    analyze = commands.add_parser("analyze", help="оценить размер и SSIM на коротких отрезках")
+    measure.add_argument("--min-score", type=float, help="exit 3 if SSIM is below the threshold")
+    analyze = commands.add_parser("analyze", help="estimate size and SSIM on short samples")
     analyze.add_argument("source")
     analyze.add_argument("-p", "--preset", choices=media.PRESETS, default=media.DEFAULT_PRESET)
-    analyze.add_argument("--min-ssim", type=float, help="минимальный SSIM на каждом отрезке")
-    analyze.add_argument("--max-mb", type=float, help="максимальный расчётный размер в МБ (10⁶ байт)")
-    queue = commands.add_parser("jobs", help="пакетный Analyze и сохранённая очередь")
+    analyze.add_argument("--min-ssim", type=float, help="minimum SSIM on every sample")
+    analyze.add_argument("--max-mb", type=float, help="maximum estimated size in MB (10⁶ bytes)")
+    queue = commands.add_parser("jobs", help="batch Analyze and a persistent queue")
     actions = queue.add_subparsers(dest="action", required=True)
-    listing = actions.add_parser("list", help="список пакетов или файлы указанного пакета")
+    listing = actions.add_parser("list", help="list batches or files in a batch")
     listing.add_argument("batch", type=int, nargs="?")
-    prepare = actions.add_parser("analyze", help="создать пакет и запустить анализ")
-    prepare.add_argument("paths", nargs="+", metavar="ПУТЬ")
-    prepare.add_argument("-r", "--recursive", action="store_true", help="включать подпапки")
+    prepare = actions.add_parser("analyze", help="create a batch and start analysis")
+    prepare.add_argument("paths", nargs="+", metavar="PATH")
+    prepare.add_argument("-r", "--recursive", action="store_true", help="include subfolders")
     prepare.add_argument("-p", "--preset", choices=media.PRESETS, default=media.DEFAULT_PRESET)
     prepare.add_argument("--min-ssim", type=float)
-    prepare.add_argument("--max-mb", type=float, help="лимит МБ на файл, не на весь пакет")
-    resume = actions.add_parser("resume", help="продолжить анализ пакета")
+    prepare.add_argument("--max-mb", type=float, help="MB limit per file, not per batch")
+    resume = actions.add_parser("resume", help="resume analysis for a batch")
     resume.add_argument("batch", type=int)
-    run = actions.add_parser("encode", help="сжать готовые файлы пакета по сохранённым CRF")
+    run = actions.add_parser("encode", help="encode ready files using saved CRFs")
     run.add_argument("batch", type=int)
-    compare = commands.add_parser("compare", help="открыть пару в mpv; a переключает A/B")
+    compare = commands.add_parser("compare", help="open a pair in mpv; a switches A/B")
     compare.add_argument("original")
     compare.add_argument("result")
     return root
@@ -64,7 +64,7 @@ def queue_command(args):
 
     batch = args.batch if targets is None else store.create(args.paths, args.preset, targets, recursive=args.recursive)
     if targets is not None:
-        print(f"Создан пакет #{batch} · {args.preset} · {targets} на файл", flush=True)
+        print(f"Created batch #{batch} · {args.preset} · {targets} per file", flush=True)
     counts = store.run(batch, encode=args.action == "encode", log=lambda text: print(text, flush=True))
     print(jobs.run_summary(batch, counts))
     if counts["error"] or counts["stale"]:
@@ -77,12 +77,12 @@ def main(argv=None):
     try:
         if args.command in (None, "tui"):
             if not (sys.stdin.isatty() and sys.stdout.isatty()):
-                raise media.MediaError("Для TUI нужен интерактивный терминал. См. video --help.")
+                raise media.MediaError("TUI requires an interactive terminal. See video --help.")
             from .tui import run
             run()
         elif args.command == "presets":
             for name, preset in media.PRESETS.items():
-                budget = f"{preset.budget_ratio} мин/мин видео" if preset.budget_ratio else "без лимита"
+                budget = f"{preset.budget_ratio} min per min of video" if preset.budget_ratio else "no limit"
                 print(f"{name:12} {preset.codec:10} CRF {preset.crf:2}  {preset.extension:4} {budget}")
         elif args.command == "encode":
             media.quality(args.preset, args.crf)
@@ -99,23 +99,23 @@ def main(argv=None):
         elif args.command == "measure":
             if args.min_score is not None and (not math.isfinite(args.min_score)
                                                 or not 0 <= args.min_score <= 1):
-                raise media.MediaError("Порог SSIM должен быть от 0 до 1.")
+                raise media.MediaError("SSIM threshold must be between 0 and 1.")
             result = media.measure(args.original, args.result)
             print(result)
             if args.min_score is not None:
                 passed = result.score >= args.min_score
-                print(f"Порог {args.min_score:g}: {'пройден' if passed else 'не пройден'}")
+                print(f"Threshold {args.min_score:g}: {'passed' if passed else 'not passed'}")
                 return 0 if passed else 3
         elif args.command == "analyze":
             targets = analysis.Targets(args.min_ssim, args.max_mb)
-            print(f"{args.preset} · {targets} · размер и SSIM по выборке, не гарантия", flush=True)
+            print(f"{args.preset} · {targets} · size and SSIM from samples, not a guarantee", flush=True)
             report = analysis.analyze(args.source, args.preset, targets,
                                       on_trial=lambda trial: print(trial, flush=True))
-            print(f"Выборка: {report.samples} отр., {report.seconds:.1f} с суммарно.")
+            print(f"Samples: {report.samples}, {report.seconds:.1f} s total.")
             if report.recommended is None:
-                print("В проверенных вариантах подходящий CRF не найден.")
+                print("No tested CRF met the targets.")
                 return 3
-            print(f"Рекомендация: {report.recommended}")
+            print(f"Recommendation: {report.recommended}")
         elif args.command == "jobs":
             return queue_command(args)
         else:

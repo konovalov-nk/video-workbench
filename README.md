@@ -1,25 +1,25 @@
-# video
+# video-workbench
 
-CLI и терминальный браузер для локального сжатия и сравнения роликов. Оригиналы не изменяются и не удаляются.
+CLI and terminal browser for local video compression and comparison. Originals are never modified or deleted.
 
-## Запуск
+## Install
 
-Linux, Python 3.10+, FFmpeg/FFprobe с `libx264` и `libsvtav1`; для просмотра — актуальный mpv с `gpu-next` и Lua (проверено на 0.41).
+Linux, Python 3.10+, FFmpeg/FFprobe with `libx264` and `libsvtav1`; for review, a current mpv with `gpu-next` and Lua (tested on 0.41).
 
-Установка без `sudo` из корня репозитория:
+Install without `sudo` from the repository root:
 
 ```bash
 uv tool install .
-video                         # TUI в текущей папке
+video                         # TUI in the current folder
 ```
 
-Или прямо из GitHub: `uv tool install git+https://github.com/konovalov-nk/video-workbench`.
+Or directly from GitHub: `uv tool install git+https://github.com/konovalov-nk/video-workbench`.
 
-`uv` ставит команду в `$XDG_BIN_HOME`, по умолчанию — `~/.local/bin`, если не задан свой `UV_TOOL_BIN_DIR`. Точный каталог: `uv tool dir --bin`. Если его нет в `PATH`, запусти `uv tool update-shell` и открой новый терминал.
+`uv` installs the command into `$XDG_BIN_HOME`, which defaults to `~/.local/bin` unless `UV_TOOL_BIN_DIR` is set. Check the exact directory with `uv tool dir --bin`. If it is not on `PATH`, run `uv tool update-shell` and open a new terminal.
 
-Обновление из репозитория: `uv tool install --reinstall .`. Удаление: `uv tool uninstall video-workbench`.
+Update from a checkout with `uv tool install --reinstall .`. Uninstall with `uv tool uninstall video-workbench`.
 
-Без установки, из корня репозитория: `python -m video_workbench` с теми же аргументами.
+Without installing, from the repository root: `python -m video_workbench` with the same arguments.
 
 ## CLI
 
@@ -33,60 +33,60 @@ video measure clip.mp4 clip.mp4.social.mp4 --min-score 0.98
 video compare clip.mp4 clip.mp4.social.mp4
 ```
 
-`compare`: `a` переключает A (оригинал) и B (результат) в том же окне и на том же таймлайне, включая паузу. Звук берётся из оригинала. `measure` печатает SSIM и число сопоставленных кадров; если SSIM ниже `--min-score`, возвращает код `3`. Это не SSIMULACRA2 и не проверка аудио.
+`compare`: `a` switches A (original) and B (result) in the same window and on the same timeline, including while paused. Audio comes from the original. `measure` prints SSIM and the number of matched frames; if SSIM is below `--min-score`, it exits with code `3`. This is not SSIMULACRA2 and does not check audio.
 
-| Пресет | Выход | Назначение |
+| Preset | Output | Purpose |
 |---|---|---|
-| `social` (по умолчанию) | H.264 + AAC в MP4 | Высокое качество и совместимость без AV1. Сервис всё равно может перекодировать файл или применить свои ограничения. |
-| `av1-10m` | AV1 + исходное аудио в MKV | CPU, максимум 10 минут кодирования на минуту видео. |
-| `av1-3m` | AV1 + исходное аудио в MKV | CPU, максимум 3 минуты кодирования на минуту видео. |
-| `av1-night` | AV1 + исходное аудио в MKV | CPU, без лимита, выше качество по умолчанию. |
+| `social` (default) | H.264 + AAC in MP4 | High quality and compatibility without AV1. The service may still re-encode the file or apply its own limits. |
+| `av1-10m` | AV1 + source audio in MKV | CPU, at most 10 minutes of encoding per minute of video. |
+| `av1-3m` | AV1 + source audio in MKV | CPU, at most 3 minutes of encoding per minute of video. |
+| `av1-night` | AV1 + source audio in MKV | CPU, no limit, higher default quality. |
 
-Ниже `--crf` — выше качество внутри одного кодека. Меньший файл не гарантирован: вывод показывает размер результата в процентах от оригинала. При превышении AV1-бюджета готовый файл не появляется; разрешение и частота кадров не снижаются ради скорости.
+Lower `--crf` means higher quality within one codec. A smaller file is not guaranteed: the output reports the result size as a percentage of the original. When the AV1 budget is exceeded, no finished file appears; resolution and frame rate are not reduced to save time.
 
-`analyze` делает пробные кодирования: до трёх отрезков по четыре секунды на вариант CRF. Можно указать только `--min-ssim`, только `--max-mb` (1 МБ = 1 000 000 байт) или оба порога. Используется тот же кодер и его effort (скорость пресета), меняется только CRF. Для SSIM берётся худшее среднее среди отрезков; размер с аудио оценивается по выборке. С порогом SSIM предлагается наименьший размер среди прошедших вариантов; с одним лимитом размера — лучший SSIM в пределах лимита. Это не гарантия для всего файла: после `encode --crf …` проверь фактический размер и `measure`. Если ни один проверенный вариант не подошёл, `analyze` возвращает код `3`.
+`analyze` runs trial encodes: up to three four-second samples per CRF candidate. You can set only `--min-ssim`, only `--max-mb` (1 MB = 1,000,000 bytes), or both limits. It uses the same encoder and effort as the preset and changes only CRF. For SSIM it takes the worst average across samples; the size with audio is estimated from the sample. With an SSIM threshold it recommends the smallest passing candidate; with only a size limit it recommends the best SSIM within the limit. This is not a guarantee for the whole file: after `encode --crf …`, check the actual size and run `measure`. If no tested candidate meets the targets, `analyze` exits with code `3`.
 
-По умолчанию берутся только видео прямо в выбранной папке. С `-r` поиск идёт и по всем её подпапкам. Итог сохраняется рядом с оригиналом и не перезаписывается. Чтобы пересжать с другим CRF в том же пресете, сначала переложите старый результат. Сейчас поддерживаются ролики с одним обычным SDR-видеопотоком YUV 4:2:0 (8 бит, для AV1 также 10) и аудио; явные HDR, матрица поворота, субтитры и прочие дополнительные потоки отклоняются.
+By default only videos directly in the selected folder are used. With `-r`, all subfolders are searched too. Output is saved next to the original and is never overwritten. To re-encode with a different CRF in the same preset, move the previous result first. Currently supported inputs have one regular SDR video stream in YUV 4:2:0 (8-bit; 10-bit also for AV1) plus audio; explicit HDR, rotation matrices, subtitles and other extra streams are rejected.
 
 ## TUI
 
-Нажми `?`, чтобы открыть краткую справку со сценарием работы и клавишами. `Esc` или `?` закрывает справку, не прерывая текущую задачу.
+Press `?` to open a short workflow and key reference. `Esc` or `?` closes help without interrupting the current job.
 
-При сжатии внизу видны номер файла в пакете и примерный процент текущего файла; при замере SSIM — процент сравнения. Процент считается по обработанному времени видео, а не по времени до завершения.
+During encoding the bottom line shows the file number in the batch and an approximate percentage for the current file; during SSIM measurement it shows comparison progress. The percentage is based on processed video time, not on time remaining.
 
-### Analyze и Jobs
+### Analyze and Jobs
 
-1. Выбери пресет `p`, выдели ролик или папку (несколько путей — `Space`). Для подпапок включи `r`.
-2. Нажми `a` (Analyze). Укажи минимальный SSIM, максимальный размер **на один файл** или оба порога. `Tab` переключает поля, `Ctrl+U` очищает, `Enter` создаёт пакет и запускает анализ.
-3. В `j` (Jobs) видны пакеты и их статусы. `Enter` открывает пакет или детали файла, `←` возвращает назад. `s` в Jobs сжимает готовые файлы выбранного пакета **по очереди, каждый со своим CRF и с пресетом этого пакета**. `s` в обычном браузере по-прежнему использует ручной CRF.
+1. Choose a preset with `p`, select a clip or folder (mark several paths with `Space`). Enable `r` for subfolders.
+2. Press `a` (Analyze). Set a minimum SSIM, a maximum size **per file**, or both. `Tab` switches fields, `Ctrl+U` clears one, `Enter` creates a batch and starts analysis.
+3. `j` (Jobs) shows batches and their statuses. `Enter` opens a batch or file details, `←` goes back. `s` in Jobs encodes the selected batch's ready files **sequentially, each with its saved CRF and the batch preset**. `s` in the regular browser still uses the manual CRF.
 
-Jobs сохраняет пробные значения, рекомендации и статусы в `$XDG_DATA_HOME/video-workbench/jobs.sqlite3` (по умолчанию `~/.local/share/video-workbench/jobs.sqlite3`). `Esc` прерывает текущий проход; после перезапуска можно продолжить анализ клавишей `a` в Jobs, а сжатие — `s`. Файлы без рекомендации, с ошибками и с изменившимся после анализа оригиналом не кодируются по старой рекомендации; для повторной попытки после ошибки создай новый пакет. Готовый выход никогда не перезаписывается. Jobs показывает фактический размер после сжатия, но оценочные пороги всё ещё нужно проверять на полном файле.
+Jobs stores trial results, recommendations and statuses in `$XDG_DATA_HOME/video-workbench/jobs.sqlite3` (default `~/.local/share/video-workbench/jobs.sqlite3`). `Esc` interrupts the current pass; after a restart, resume analysis with `a` in Jobs and encoding with `s`. Files without a recommendation, with errors, or whose original changed after analysis are not encoded from a stale recommendation; create a new batch to retry after an error. A finished output is never overwritten. Jobs reports the actual size after encoding, but estimated targets still need verification on the full file.
 
-То же из CLI:
+The same from the CLI:
 
 ```bash
 video jobs analyze ./incoming -r -p av1-10m --min-ssim 0.98 --max-mb 200
-video jobs list           # номера пакетов
-video jobs list 1        # статусы и рекомендации отдельных файлов
-video jobs resume 1      # продолжить незаконченный Analyze
-video jobs encode 1      # сжать готовые файлы пакета
+video jobs list          # batch numbers
+video jobs list 1        # per-file statuses and recommendations
+video jobs resume 1      # continue unfinished Analyze work
+video jobs encode 1      # encode the batch's ready files
 ```
 
-| Клавиши | Действие |
+| Keys | Action |
 |---|---|
-| `↑` / `↓`, `Enter` / `←` | Выбор, вход в папку / назад |
-| `Space`, `u` | Пометить файл или папку, сбросить все пометки |
-| `p`, `+` / `-`, `r` | Сменить пресет, настроить CRF, включить или выключить поиск в подпапках |
-| `a`, `j` | Пакетный Analyze и сохранённая очередь Jobs |
-| `s`, `v`, `Esc` | Сжать помеченное (или текущую строку), журнал, отмена задачи |
-| `c`, `m` | A/B в mpv или SSIM для текущего ролика и результата выбранного пресета |
-| `f`, `q` | Обновить список, выйти |
+| `↑` / `↓`, `Enter` / `←` | Select, open a folder / go back |
+| `Space`, `u` | Mark a file or folder, clear all marks |
+| `p`, `+` / `-`, `r` | Change preset, adjust CRF, toggle subfolder search |
+| `a`, `j` | Batch Analyze and the persistent Jobs queue |
+| `s`, `v`, `Esc` | Encode marked items (or the current line), log, cancel the job |
+| `c`, `m` | A/B in mpv or SSIM for the current clip and the selected preset's result |
+| `f`, `q` | Refresh the list, quit |
 
-## Спеки и тесты
+## Specs and tests
 
-[Продуктовая спека CLI](docs/features/video-cli/pfs.md) · [TUI](docs/features/video-tui/pfs.md) · [техническая спека](docs/features/video-cli/tfs/index.md). SSIMULACRA2 и удаление с подтверждением описаны в спеках, но в этой версии не реализованы.
+Product specs live in Coherence (`SPEC-CLI`, `SPEC-TUI`). The repository keeps their [JSONL export](.coherence/exports/video-specs.jsonl); [technical notes](docs/technical/implementation.md) cover implementation details. SSIMULACRA2 and confirmed deletion are described in the specs but are not implemented in this version.
 
-Снимок `SPEC-CLI`, `SPEC-TUI` и критериев приёмки — [экспорт Coherence](.coherence/exports/video-specs.jsonl). В новом локальном checkout с работающим Dolt импортируйте в пустой dev-каталог:
+In a new local checkout with a working Dolt server, import the snapshot into an empty dev catalog:
 
 ```bash
 coherence-bootstrap project init --slug video
@@ -94,4 +94,4 @@ coherence-bootstrap migrate
 coherence-bootstrap db import-jsonl --env dev --in .coherence/exports/video-specs.jsonl --confirm
 ```
 
-Тесты не используют видео из рабочей папки: `python -m unittest discover -s tests`.
+Tests do not use videos from the working folder: `python -m unittest discover -s tests`.

@@ -39,7 +39,7 @@ class SelectionTest(WorkspaceTest):
         self.assertEqual(media.sources([self.root, nested, top], recursive=True), [top, nested])
 
     def test_dry_run_does_not_read_video(self):
-        clip = self.touch("- ролик.mp4")
+        clip = self.touch("- clip.mp4")
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(main(["encode", str(clip), "--dry-run"]), 0)
@@ -58,10 +58,10 @@ class EncodeTest(WorkspaceTest):
         def fail(args, *, timeout, cancel):
             self.assertEqual(timeout, 180)
             Path(args[-1]).touch()
-            raise media.MediaError("превышен бюджет")
+            raise media.MediaError("budget exceeded")
 
         with patch.object(media, "probe", return_value=self.clip), patch.object(media, "run_tool", fail):
-            with self.assertRaisesRegex(media.MediaError, "превышен бюджет"):
+            with self.assertRaisesRegex(media.MediaError, "budget exceeded"):
                 media.encode(self.source, "av1-3m")
         self.assertEqual(list(self.root.iterdir()), [self.source])
         self.assertEqual(self.source.read_bytes(), b"not a real video")
@@ -86,7 +86,7 @@ class EncodeTest(WorkspaceTest):
 
     def test_process_timeout_and_preexisting_cancellation(self):
         command = [sys.executable, "-c", "import time; time.sleep(20)"]
-        with self.assertRaisesRegex(media.MediaError, "Превышен бюджет"):
+        with self.assertRaisesRegex(media.MediaError, "Encoding budget exceeded"):
             media.run_tool(command, timeout=0.1)
         cancel = Event()
         cancel.set()

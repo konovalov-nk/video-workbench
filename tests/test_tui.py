@@ -19,15 +19,15 @@ class BrowserTest(unittest.TestCase):
         return [call.args[2] for call in self.screen.addnstr.call_args_list]
 
     def test_help_shows_workflow_and_returns_to_log(self):
-        self.assertTrue(any("? справка" in text for text in self.draw()))
+        self.assertTrue(any("? help" in text for text in self.draw()))
         self.browser.key(ord("v"))
         self.browser.key(ord("?"))
         help_text = "\n".join(self.draw())
-        self.assertIn("Как работать", help_text)
-        self.assertIn("Клавиши", help_text)
+        self.assertIn("Workflow", help_text)
+        self.assertIn("Keys", help_text)
         self.assertTrue(self.browser.key(ord("q")))
         self.browser.key(ord("?"))
-        self.assertIn("video  ·  Журнал", self.draw())
+        self.assertIn("video  ·  Log", self.draw())
 
     def test_escape_closes_help_without_cancelling_a_running_task(self):
         self.browser.task = Future()
@@ -68,7 +68,7 @@ class BrowserTest(unittest.TestCase):
             result = self.browser.encode([clip], "social", None, False)
         self.browser.task.set_result(result)
         self.browser.tick()
-        self.assertIn("Готово: 1", self.browser.message)
+        self.assertIn("Done: 1", self.browser.message)
         self.assertEqual(self.browser.log, ["ok: long name.mkv · saved"])
 
     def test_analyze_form_starts_job_with_selected_preset_and_size(self):
@@ -76,11 +76,11 @@ class BrowserTest(unittest.TestCase):
         self.browser.entries = [clip]
         self.browser.key(ord("p"))
         self.browser.key(ord("a"))
-        self.assertIn("Макс. размер (МБ): —", self.draw())
+        self.assertIn("Max size (MB): —", self.draw())
         self.browser.key(-1)  # curses timeout
         self.browser.key(21)  # Ctrl+U clears default SSIM
         self.browser.key(10)
-        self.assertIn("Укажи минимум SSIM", self.browser.analyze_form.error)
+        self.assertIn("Set a minimum SSIM", self.browser.analyze_form.error)
         self.browser.key(9)
         for key in "200":
             self.browser.key(ord(key))
@@ -102,7 +102,7 @@ class BrowserTest(unittest.TestCase):
         store.files.return_value = []
         self.browser.key(ord("j"))
         self.browser.key(ord("?"))
-        self.assertIn("video · Справка", self.draw())
+        self.assertIn("video · Help", self.draw())
         self.browser.key(ord("?"))
         self.browser.key(curses.KEY_DOWN)
         self.browser.key(ord("s"))

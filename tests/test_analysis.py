@@ -36,7 +36,7 @@ class SearchTest(unittest.TestCase):
         output = io.StringIO()
         with patch.object(analysis, "analyze", return_value=analysis.Report(3, 12, None)), redirect_stdout(output):
             self.assertEqual(main(["analyze", "source.mp4", "--max-mb", "200"]), 3)
-        self.assertIn("подходящий CRF не найден", output.getvalue())
+        self.assertIn("No tested CRF met the targets.", output.getvalue())
 
     def test_sample_ranges(self):
         self.assertEqual(analysis.sample_segments(1), [None])

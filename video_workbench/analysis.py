@@ -13,18 +13,18 @@ class Targets:
 
     def __post_init__(self):
         if self.min_ssim is None and self.max_mb is None:
-            raise media.MediaError("Укажи минимум SSIM, максимум МБ или оба ограничения.")
+            raise media.MediaError("Set a minimum SSIM, a maximum MB, or both.")
         if self.min_ssim is not None and not 0 <= self.min_ssim <= 1:
-            raise media.MediaError("Порог SSIM должен быть от 0 до 1.")
+            raise media.MediaError("SSIM threshold must be between 0 and 1.")
         if self.max_mb is not None and (not math.isfinite(self.max_mb) or self.max_mb <= 0):
-            raise media.MediaError("Максимум МБ должен быть положительным числом.")
+            raise media.MediaError("Maximum MB must be a positive number.")
 
     def __str__(self):
         limits = []
         if self.min_ssim is not None:
             limits.append(f"SSIM ≥ {self.min_ssim:g}")
         if self.max_mb is not None:
-            limits.append(f"≤ {self.max_mb:g} МБ")
+            limits.append(f"≤ {self.max_mb:g} MB")
         return " · ".join(limits)
 
 
@@ -35,7 +35,7 @@ class Trial:
     score: float
 
     def __str__(self):
-        return f"CRF {self.crf} · ~{self.size_mb:.3g} МБ · SSIM ≥ {self.score:.6f} на отрезках"
+        return f"CRF {self.crf} · ~{self.size_mb:.3g} MB · SSIM ≥ {self.score:.6f} on samples"
 
 
 @dataclass(frozen=True)
@@ -85,7 +85,7 @@ def search(low, high, initial_crf, targets, evaluate):
 def analyze(source, slug, targets, crf=None, cancel=None, *, status=None, on_trial=None):
     source = Path(source).expanduser().absolute()
     if source.is_symlink():
-        raise media.MediaError(f"Симлинк не поддерживается: {source}")
+        raise media.MediaError(f"Symlinks are not supported: {source}")
     clip = media.probe(source, cancel)
     initial_crf = media.quality(slug, crf)
     segments = sample_segments(clip.duration)
@@ -98,9 +98,9 @@ def analyze(source, slug, targets, crf=None, cancel=None, *, status=None, on_tri
         for i, segment in enumerate(segments, 1):
             media.require_active(cancel)
             duration = clip.duration if segment is None else segment[1]
-            label = f"Analyze · CRF {crf} · отрезок {i}/{len(segments)}"
+            label = f"Analyze · CRF {crf} · sample {i}/{len(segments)}"
             if status is not None:
-                status(f"{label} · сжатие")
+                status(f"{label} · encoding")
             args = media.encoding_args(source, clip, slug, crf, segment=segment)
             media.run_tool([*args, str(output)], cancel=cancel)
             if status is not None:

@@ -25,7 +25,7 @@ class SourceChanged(MediaError):
 def source_stamp(path):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode):
-        raise SourceChanged(f"Источник больше не обычный файл: {path}")
+        raise SourceChanged(f"Source is no longer a regular file: {path}")
     return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
 
 
@@ -35,7 +35,7 @@ def check_source(path, expected):
     except FileNotFoundError:
         matches = False
     if not matches:
-        raise SourceChanged("Исходник изменился или исчез. Запусти Analyze заново.")
+        raise SourceChanged("Source changed or disappeared. Run Analyze again.")
 
 
 @dataclass(frozen=True)
@@ -89,16 +89,16 @@ def sources(paths, recursive=False, *, cancel=None):
         require_active(cancel)
         path = Path(argument).expanduser().absolute()
         if path.is_symlink():
-            raise MediaError(f"Симлинк не поддерживается: {path}")
+            raise MediaError(f"Symlinks are not supported: {path}")
         path = path.resolve()
         if path.is_dir():
             found.update(dict.fromkeys(scan(path)))
         elif path.is_file():
             found[path] = None
         else:
-            raise MediaError(f"Не файл и не папка: {path}")
+            raise MediaError(f"Not a file or directory: {path}")
     if not found:
-        raise MediaError("Не найдено видео для сжатия.")
+        raise MediaError("No videos found to compress.")
     return list(found)
 
 
@@ -109,7 +109,7 @@ def destination(source, slug):
 
 def require_active(cancel):
     if cancel is not None and cancel.is_set():
-        raise Cancelled("Отменено; уже готовые результаты сохранены.")
+        raise Cancelled("Cancelled; completed results were kept.")
 
 
 def run_tool(args, *, cancel=None, timeout=None, stdout=subprocess.PIPE, on_poll=None):
@@ -119,7 +119,7 @@ def run_tool(args, *, cancel=None, timeout=None, stdout=subprocess.PIPE, on_poll
         child = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=stdout,
                                  stderr=subprocess.PIPE)
     except FileNotFoundError as exc:
-        raise MediaError(f"Не найдена команда {args[0]}.") from exc
+        raise MediaError(f"Command not found: {args[0]}.") from exc
     with child:
         try:
             while True:
@@ -128,7 +128,7 @@ def run_tool(args, *, cancel=None, timeout=None, stdout=subprocess.PIPE, on_poll
                 if timeout is not None:
                     remaining = timeout - (time.monotonic() - started)
                     if remaining <= 0:
-                        raise MediaError(f"Превышен бюджет кодирования ({timeout:.2f} с).")
+                        raise MediaError(f"Encoding budget exceeded ({timeout:.2f} s).")
                     delay = min(delay, remaining)
                 try:
                     out, err = child.communicate(timeout=delay)
@@ -142,7 +142,7 @@ def run_tool(args, *, cancel=None, timeout=None, stdout=subprocess.PIPE, on_poll
             raise
     if child.returncode:
         reason = (err or out or b"").decode(errors="replace").strip()
-        raise MediaError(f"{args[0]} (код {child.returncode}): {reason[-2000:]}")
+        raise MediaError(f"{args[0]} (exit {child.returncode}): {reason[-2000:]}")
     return out, err
 
 
@@ -187,7 +187,7 @@ def positive_seconds(*values):
             continue
         if math.isfinite(seconds) and seconds > 0:
             return seconds
-    raise MediaError("Не удалось определить длительность видео.")
+    raise MediaError("Could not determine video duration.")
 
 
 @dataclass(frozen=True)
@@ -205,18 +205,18 @@ class Clip:
 def probe(path, cancel=None):
     path = Path(path).expanduser().absolute()
     if not path.is_file():
-        raise MediaError(f"Не найден файл: {path}")
+        raise MediaError(f"File not found: {path}")
     output, _ = run_tool(["ffprobe", "-v", "error", "-protocol_whitelist", "file",
                           "-show_format", "-show_streams", "-of", "json", str(path)], cancel=cancel)
     try:
         data = json.loads(output)
     except ValueError as exc:
-        raise MediaError(f"Некорректный ответ ffprobe: {path}") from exc
+        raise MediaError(f"Invalid ffprobe response: {path}") from exc
     streams = data.get("streams", [])
     videos = [s for s in streams if s["codec_type"] == "video"
               and not s.get("disposition", {}).get("attached_pic")]
     if len(videos) != 1 or not (videos[0].get("width") and videos[0].get("height")):
-        raise MediaError(f"Нужна ровно одна обычная видеодорожка: {path}")
+        raise MediaError(f"Expected exactly one regular video stream: {path}")
     audio = tuple(s for s in streams if s["codec_type"] == "audio")
     duration = positive_seconds(videos[0].get("duration"), data.get("format", {}).get("duration"))
     return Clip(videos[0], audio, len(streams) - 1 - len(audio), duration)
@@ -228,13 +228,13 @@ def require_sdr(clip):
         "dovi" in item.get("side_data_type", "").lower()
         for item in video.get("side_data_list", [])
     ):
-        raise MediaError("HDR / Dolby Vision в этом режиме не поддерживаются.")
+        raise MediaError("HDR / Dolby Vision is not supported in this mode.")
     if video.get("field_order") not in (None, "unknown", "progressive"):
-        raise MediaError("Чересстрочное видео не поддерживается.")
+        raise MediaError("Interlaced video is not supported.")
     if video.get("tags", {}).get("rotate") not in (None, "0") or any(
         item.get("side_data_type") == "Display Matrix" for item in video.get("side_data_list", [])
     ):
-        raise MediaError("Видео с матрицей поворота/отражения не поддерживается.")
+        raise MediaError("Video with a rotation/flip matrix is not supported.")
 
 
 def quality(slug, crf):
@@ -243,7 +243,7 @@ def quality(slug, crf):
         return preset.crf
     low, high = crf_bounds(slug)
     if not low <= crf <= high:
-        raise MediaError(f"CRF для {slug}: от {low} до {high}.")
+        raise MediaError(f"CRF for {slug}: {low} to {high}.")
     return crf
 
 
@@ -256,10 +256,10 @@ def crf_bounds(slug):
 def encoding_args(source, clip, slug, crf, *, segment=None):
     require_sdr(clip)
     if clip.other:
-        raise MediaError("Дополнительные дорожки (субтитры, обложки, данные) не поддерживаются.")
+        raise MediaError("Extra streams (subtitles, cover art, data) are not supported.")
     pix_fmt = clip.video.get("pix_fmt")
     if pix_fmt not in ("yuv420p", "yuv420p10le") or (slug == "social" and pix_fmt != "yuv420p"):
-        raise MediaError(f"Неподдерживаемый формат пикселей для {slug}: {pix_fmt}.")
+        raise MediaError(f"Unsupported pixel format for {slug}: {pix_fmt}.")
 
     preset = PRESETS[slug]
     command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-n",
@@ -289,7 +289,7 @@ def encode(source, slug, crf=None, cancel=None, *, progress=None, expected_stamp
     if os.path.lexists(target):
         raise FileExistsError(target)
     if source.is_symlink():
-        raise MediaError(f"Симлинк не поддерживается: {source}")
+        raise MediaError(f"Symlinks are not supported: {source}")
     if expected_stamp is not None:
         check_source(source, expected_stamp)
     clip = probe(source, cancel)
@@ -304,7 +304,7 @@ def encode(source, slug, crf=None, cancel=None, *, progress=None, expected_stamp
         expected_codec = "h264" if slug == "social" else "av1"
         if (result.video.get("codec_name") != expected_codec or result.dimensions != clip.dimensions
                 or len(result.audio) != len(clip.audio)):
-            raise MediaError("Проверка результата не прошла; итоговый файл не опубликован.")
+            raise MediaError("Result validation failed; the output was not published.")
         require_active(cancel)
         if expected_stamp is not None:
             check_source(source, expected_stamp)
@@ -321,13 +321,13 @@ def batch(inputs, slug, crf=None, notify=lambda index, total, path: None, cancel
             output = encode(path, slug, crf, cancel, progress=progress)
             ratio = output.stat().st_size / max(path.stat().st_size, 1)
         except FileExistsError:
-            yield "skip", path, f"выход уже существует: {destination(path, slug)}"
+            yield "skip", path, f"output already exists: {destination(path, slug)}"
         except Cancelled:
             raise
         except (MediaError, OSError) as exc:
             yield "error", path, str(exc)
         else:
-            yield "ok", path, f"{output} ({ratio:.1%} от оригинала)"
+            yield "ok", path, f"{output} ({ratio:.1%} of original)"
 
 
 def paired(original, result, cancel=None):
@@ -336,15 +336,15 @@ def paired(original, result, cancel=None):
     for clip in (a, b):
         require_sdr(clip)
         if clip.other:
-            raise MediaError("Для сравнения нужны файлы с видео и необязательным аудио.")
+            raise MediaError("Comparison requires files with video and optional audio.")
     if a.dimensions != b.dimensions or abs(a.duration - b.duration) > 0.1:
-        raise MediaError("Для сравнения нужны одинаковое разрешение и длительность (±0.1 с).")
+        raise MediaError("Comparison requires the same resolution and duration (±0.1 s).")
     if a.video.get("pix_fmt") != b.video.get("pix_fmt"):
-        raise MediaError("Для сравнения нужен одинаковый формат пикселей.")
+        raise MediaError("Comparison requires the same pixel format.")
     for field in ("sample_aspect_ratio", "color_range", "color_primaries", "color_transfer", "color_space"):
         first, second = a.video.get(field), b.video.get(field)
         if first not in (None, "unknown", "N/A") and second not in (None, "unknown", "N/A") and first != second:
-            raise MediaError(f"Несовпадающий параметр видео: {field} ({first} / {second}).")
+            raise MediaError(f"Mismatched video parameter: {field} ({first} / {second}).")
     return paths, a, b
 
 
@@ -354,7 +354,7 @@ class Ssim:
     compared_frames: int
 
     def __str__(self):
-        return f"SSIM: {self.score:.6f} · сопоставлено кадров: {self.compared_frames}"
+        return f"SSIM: {self.score:.6f} · matched frames: {self.compared_frames}"
 
 
 def measure(original, result, cancel=None, *, progress=None):
@@ -379,7 +379,7 @@ def measure_video(original, result, *, duration, cancel=None, progress=None, seg
         count = sum(line.startswith(b"n:") for line in frames)
     match = re.search(rb"\[Parsed_ssim_\d+ @ [^\]]+\] SSIM .*?All:(-?[0-9]+(?:\.[0-9]+)?)", log)
     if not match or not count:
-        raise MediaError("SSIM не вернул результат для этой пары.")
+        raise MediaError("SSIM returned no result for this pair.")
     return Ssim(float(match[1]), count)
 
 
@@ -387,7 +387,7 @@ def compare(original, result, cancel=None):
     paths, a, _ = paired(original, result, cancel)
     width, height = a.dimensions
     if a.video.get("pix_fmt") not in ("yuv420p", "yuv420p10le") or width % 2:
-        raise MediaError("A/B поддерживает YUV 4:2:0 (8 или 10 бит) с чётной шириной.")
+        raise MediaError("A/B supports YUV 4:2:0 (8 or 10 bit) with even width.")
     assets = Path(__file__).resolve().parent
     args = ["mpv", "--no-config", "--no-autoload-files", "--msg-level=all=error", "--no-resume-playback",
             "--sid=no", "--aid=1" if a.audio else "--no-audio", "--video-rotate=no",
