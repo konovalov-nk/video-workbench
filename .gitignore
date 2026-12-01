@@ -5,3 +5,38 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Local checkout identity and generated evidence
+/.coherence/project.toml
+/.coherence/runs/
+
+# Per-tool agent integration files; AGENTS.md is the shared source
+/.claude/
+/.codex/
+/.cursor/
+/CLAUDE.md
+
+# Python
+__pycache__/
+*.egg-info/
+/.venv/
+/build/
+/dist/
+
+# Video originals, results and incomplete encodes
+*.[mM][pP]4
+*.[mM]4[vV]
+*.[mM][kK][vV]
+*.[mM][oO][vV]
+*.[wW][eE][bB][mM]
+*.[aA][vV][iI]
+*.[wW][mM][vV]
+*.[fF][lL][vV]
+*.[mM][pP][gG]
+*.[mM][pP][eE][gG]
+*.[tT][sS]
+*.[mM][tT][sS]
+*.[mM]2[tT][sS]
+*.3[gG][pP]
+*.[oO][gG][vV]
+.video-tmp-*/
