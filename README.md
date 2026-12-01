@@ -13,6 +13,8 @@ uv tool install .
 video                         # TUI в текущей папке
 ```
 
+Или прямо из GitHub: `uv tool install git+https://github.com/konovalov-nk/video-workbench`.
+
 `uv` ставит команду в `$XDG_BIN_HOME`, по умолчанию — `~/.local/bin`, если не задан свой `UV_TOOL_BIN_DIR`. Точный каталог: `uv tool dir --bin`. Если его нет в `PATH`, запусти `uv tool update-shell` и открой новый терминал.
 
 Обновление из репозитория: `uv tool install --reinstall .`. Удаление: `uv tool uninstall video-workbench`.
